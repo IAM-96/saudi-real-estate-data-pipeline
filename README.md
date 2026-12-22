@@ -2,9 +2,12 @@
 
 ## Overview
 
-This project analyzes Saudi real estate auction data, taking raw quarterly auction extracts and aggregating them into city-level and time-trend summary tables for analysis.
+This project turns raw quarterly extracts of Saudi real estate auctions into clean summary tables for analysis. It exists in two versions:
 
-## Architecture
+- **Microsoft Fabric (April 2026):** a PySpark notebook on a lakehouse, with raw CSV files in Bronze, one Silver table, and Gold tables by city, by region and over time.
+- **pandas (this repo):** the same Bronze, Silver and Gold steps for city and quarter, so anyone can run them without a Fabric workspace.
+
+## Architecture (pandas version)
 
 ```mermaid
 flowchart TD
@@ -25,7 +28,7 @@ flowchart TD
     end
 
     subgraph Analysis["📊 Analysis"]
-        A1[Power BI Dashboards]
+        A1[Power BI dashboards, planned]
     end
 
     B1 & B2 & B3 & B4 --> |clean.py| S1
@@ -65,8 +68,8 @@ Auction counts are summed across asset and deed types, so an auction covering se
 
 ## Technologies
 
-- Python (Pandas)
-- Planned: Microsoft Fabric for orchestration and deployment
+- Microsoft Fabric lakehouse and PySpark
+- Python (pandas) and pytest
 
 ## Key insights
 
@@ -75,7 +78,7 @@ Auction counts are summed across asset and deed types, so an auction covering se
 
 ## Future work
 
-- Deploy on Microsoft Fabric
+- Add the Fabric notebook to this repo
 - Build dashboards in Power BI
 
 ## Author
