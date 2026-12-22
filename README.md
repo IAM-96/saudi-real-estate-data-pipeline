@@ -46,8 +46,9 @@ The project is structured around a Medallion (Bronze/Silver/Gold) mindset:
 - `AuctionAggQuarterElectronic Quarter1-4 2025*.csv` — raw quarterly auction data (Bronze)
 - `clean.py` — cleans and normalizes raw CSVs → `silver_auction_data.csv`
 - `aggregate.py` — aggregates cleaned data → `city_sales.csv` + `time_trend.csv`
-- `city_sales.csv` — aggregated sales by city (Gold)
+- `city_sales.csv` — sales value, auctions and assets by city (Gold)
 - `time_trend.csv` — time-series sales trend (Gold)
+- `test_pipeline.py` — checks that Gold totals equal the raw files
 - `requirements.txt` — Python dependencies
 
 ## How to run
@@ -56,7 +57,11 @@ The project is structured around a Medallion (Bronze/Silver/Gold) mindset:
 pip install -r requirements.txt
 python clean.py       # Bronze → Silver
 python aggregate.py   # Silver → Gold
+pytest                # Gold totals must equal the raw files
 ```
+
+The four 2025 files hold 624 rows and SAR 9.05 billion in electronic auction sales across 145 cities.
+Auction counts are summed across asset and deed types, so an auction covering several types can be counted more than once.
 
 ## Technologies
 

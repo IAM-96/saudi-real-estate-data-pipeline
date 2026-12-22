@@ -5,7 +5,7 @@ Usage:
     python clean.py
 
 Reads all files matching AuctionAgg*.csv in the current directory,
-standardizes column names, normalizes Arabic text, parses dates,
+standardizes column names, normalizes Arabic text, derives year_quarter,
 and writes silver_auction_data.csv.
 """
 
@@ -60,36 +60,36 @@ def clean(df):
     )
 
     # 2. Rename Arabic / variant headers to English keys
+    # (headers as they appear in the quarterly files after step 1)
     rename_map = {
+        "السنة": "year",
+        "الربع": "quarter",
+        "نوع_المزاد": "auction_type",
+        "عدد_المزادات": "auction_count",
+        "عدد_الأصول": "asset_count",
+        "المنطقة": "region",
         "المدينة": "city",
-        "city": "city",
-        "التاريخ": "date",
-        "date": "date",
-        "قيمة_المبيعات": "sales_value",
-        "sales_value": "sales_value",
-        "نوع_العقار": "property_type",
-        "property_type": "property_type",
-        "عدد_الصفقات": "transaction_count",
-        "transaction_count": "transaction_count",
+        "نوع_الأصل": "asset_type",
+        "نوع_الصك": "deed_type",
+        "مجموع_قيمة_البيع": "sales_value",
     }
-    df = df.rename(columns={k: v for k, v in rename_map.items() if k in df.columns})
+    missing = set(rename_map) - set(df.columns)
+    if missing:
+        raise ValueError(f"Source file changed, missing columns: {missing}")
+    df = df.rename(columns=rename_map)
 
-    # 3. Normalize Arabic text in all string columns
-    str_cols = df.select_dtypes(include="object").columns
-    for col in str_cols:
+    # 3. Normalize Arabic text so spelling variants (جده / جدة) group together.
+    #    The spelling as published is kept in city_name for display.
+    df["city_name"] = df["city"].str.strip()
+    for col in ["auction_type", "region", "city", "asset_type", "deed_type"]:
         df[col] = df[col].apply(normalize_arabic)
 
-    # 4. Parse dates and derive time dimensions
-    if "date" in df.columns:
-        df["date"] = pd.to_datetime(df["date"], errors="coerce")
-        df["year"] = df["date"].dt.year
-        df["quarter"] = df["date"].dt.quarter
-        df["year_quarter"] = df["date"].dt.to_period("Q").astype(str)
+    # 4. Cast numeric columns
+    for col in ["year", "quarter", "auction_count", "asset_count", "sales_value"]:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
 
-    # 5. Cast numeric columns
-    for col in ["sales_value", "transaction_count"]:
-        if col in df.columns:
-            df[col] = pd.to_numeric(df[col], errors="coerce")
+    # 5. Derive the time dimension (the source has year + quarter, no date)
+    df["year_quarter"] = df["year"].astype(str) + "-Q" + df["quarter"].astype(str)
 
     # 6. Drop fully-empty rows and duplicates
     df = df.dropna(how="all").drop_duplicates()

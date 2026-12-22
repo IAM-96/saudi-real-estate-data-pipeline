@@ -5,7 +5,7 @@ Usage:
     python aggregate.py
 
 Reads silver_auction_data.csv (produced by clean.py) and writes:
-  city_sales.csv    -- total sales value and transaction count by city
+  city_sales.csv    -- total sales value, auctions and assets by city
   time_trend.csv    -- quarterly sales trend with QoQ growth rate
 """
 
@@ -17,7 +17,7 @@ import pandas as pd
 # ---------------------------------------------------------------------------
 
 def load_silver(path="silver_auction_data.csv"):
-    df = pd.read_csv(path, encoding="utf-8-sig", parse_dates=["date"])
+    df = pd.read_csv(path, encoding="utf-8-sig")
     print(f"Loaded {len(df):,} cleaned rows from {path}")
     return df
 
@@ -26,29 +26,28 @@ def load_silver(path="silver_auction_data.csv"):
 # Gold table 1: city_sales
 # ---------------------------------------------------------------------------
 
-def build_city_sales(df):
-    """
-    Aggregate total sales value and transaction count per city.
-    Returns rows sorted by total_sales_value descending.
-    """
-    required = {"city", "sales_value"}
-    missing = required - set(df.columns)
-    if missing:
-        raise ValueError(f"Missing columns for city_sales: {missing}")
+def display_name(names):
+    """Pick one published spelling per city, preferring the correct teh marbuta (جدة over جده)."""
+    counts = names.value_counts()
+    return max(counts.index, key=lambda n: (n.count("ة"), counts[n]))
 
+
+def build_city_sales(df):
+    """Total sales value, auctions and assets per city, highest sales first."""
     agg = (
-        df.groupby("city", as_index=False)
+        df.groupby("city")
         .agg(
+            city_name=("city_name", display_name),
             total_sales_value=("sales_value", "sum"),
-            total_transactions=("transaction_count", "sum") if "transaction_count" in df.columns else ("sales_value", "count"),
-            avg_sale_value=("sales_value", "mean"),
+            total_auctions=("auction_count", "sum"),
+            total_assets=("asset_count", "sum"),
         )
         .sort_values("total_sales_value", ascending=False)
         .reset_index(drop=True)
+        .rename(columns={"city_name": "city"})
     )
     agg["rank"] = agg.index + 1
     agg["total_sales_value"] = agg["total_sales_value"].round(2)
-    agg["avg_sale_value"] = agg["avg_sale_value"].round(2)
     return agg
 
 
@@ -57,26 +56,18 @@ def build_city_sales(df):
 # ---------------------------------------------------------------------------
 
 def build_time_trend(df):
-    """
-    Aggregate quarterly sales totals and compute quarter-over-quarter growth.
-    """
-    if "year_quarter" not in df.columns:
-        raise ValueError("Column 'year_quarter' not found. Run clean.py first.")
-
+    """Quarterly sales totals with quarter-over-quarter growth."""
     agg = (
         df.groupby("year_quarter", as_index=False)
         .agg(
             total_sales_value=("sales_value", "sum"),
-            total_transactions=("transaction_count", "sum") if "transaction_count" in df.columns else ("sales_value", "count"),
+            total_auctions=("auction_count", "sum"),
+            total_assets=("asset_count", "sum"),
         )
         .sort_values("year_quarter")
         .reset_index(drop=True)
     )
-
-    # Quarter-over-quarter growth %
-    agg["sales_qoq_pct"] = (
-        agg["total_sales_value"].pct_change().mul(100).round(2)
-    )
+    agg["sales_qoq_pct"] = agg["total_sales_value"].pct_change().mul(100).round(2)
     agg["total_sales_value"] = agg["total_sales_value"].round(2)
     return agg
 
